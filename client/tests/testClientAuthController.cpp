@@ -178,6 +178,7 @@ private slots:
     void credentialNameUsesPortalUsernameNotId();
     void emptyConfigIsRejected();
     void unauthorizedExchangeReportsStableReason();
+    void retryFetchesConfigWithoutSigningInAgain();
     void logoutClearsTokensAndCredentialFile();
 
 private:
@@ -540,6 +541,36 @@ void TestClientAuthController::unauthorizedExchangeReportsStableReason()
     QVERIFY(failed.wait(5000));
     QCOMPARE(failed.first().first().toString(), QStringLiteral("unauthorized"));
     QVERIFY(!controller.isLoggedIn());
+}
+
+void TestClientAuthController::retryFetchesConfigWithoutSigningInAgain()
+{
+    const QByteArray exchangeBody = R"({"accessToken":"at-retry","refreshToken":"rt-retry",)"
+                                    R"("expiresIn":7200,"user":{"username":"ivy"}})";
+    m_server->setResponse(QStringLiteral("/api/auth/client/exchange"),
+                          { 200, exchangeBody, "application/json" });
+    m_server->enqueueResponse(QStringLiteral("/api/auth/client/vpn/config"), { 503, "{}" });
+    m_server->enqueueResponse(QStringLiteral("/api/auth/client/vpn/config"),
+                              { 200, "client\ndev tun\nremote vpn.example 1194\n",
+                                "text/plain; charset=utf-8" });
+
+    ClientAuthController controller(m_settings, new QNetworkAccessManager(this));
+    QSignalSpy failed(&controller, &ClientAuthController::vpnConfigFailed);
+    QSignalSpy configReady(&controller, &ClientAuthController::vpnConfigReceived);
+
+    controller.beginLogin();
+    const QString nonce = m_settings->value(QStringLiteral("Auth/pendingNonce")).toString();
+    QVERIFY(controller.handleCallbackUrl(
+            QUrl(QStringLiteral("amneziavpn://wecom-auth?grant=good&state=") + nonce)));
+    QVERIFY(failed.wait(5000));
+    QCOMPARE(failed.first().first().toString(), QStringLiteral("server_error"));
+
+    controller.fetchVpnConfig();
+
+    QVERIFY(configReady.wait(5000));
+    QVERIFY(controller.isLoggedIn());
+    QCOMPARE(m_server->requestsFor(QStringLiteral("/api/auth/client/exchange")).size(), 1);
+    QCOMPARE(m_server->requestsFor(QStringLiteral("/api/auth/client/vpn/config")).size(), 2);
 }
 
 void TestClientAuthController::logoutClearsTokensAndCredentialFile()
