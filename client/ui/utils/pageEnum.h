@@ -16,6 +16,7 @@ namespace PageLoader
 
         PageSettingsServersList,
         PageSettings,
+        PageSettingsAccount,
         PageSettingsServerData,
         PageSettingsServerInfo,
         PageSettingsServerProtocols,
