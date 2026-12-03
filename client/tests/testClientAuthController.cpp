@@ -2,6 +2,7 @@
 #include "secureQSettings.h"
 
 #include <QCryptographicHash>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -171,6 +172,10 @@ private slots:
     void exchangeParsesWrappedResponse();
     void vpnConfigWritesCredentialFile();
     void unauthorizedConfigRefreshesOnlyOnce();
+    void expiredSessionRefreshesOnStartup();
+    void concurrentRefreshSendsOneRequest();
+    void configWithExistingAuthUserPassIsReplaced();
+    void emptyConfigIsRejected();
     void logoutClearsTokensAndCredentialFile();
 
 private:
@@ -390,6 +395,97 @@ void TestClientAuthController::unauthorizedConfigRefreshesOnlyOnce()
     QVERIFY(failed.wait(5000) || failed.count() > 0);
     QCOMPARE(m_server->requestsFor(QStringLiteral("/api/auth/client/refresh")).size(), 1);
     QCOMPARE(m_server->requestsFor(QStringLiteral("/api/auth/client/vpn/config")).size(), 2);
+}
+
+void TestClientAuthController::expiredSessionRefreshesOnStartup()
+{
+    const QByteArray refreshBody = R"({"accessToken":"at-renewed","refreshToken":"rt-renewed",)"
+                                   R"("expiresIn":7200,"user":{"username":"erin"}})";
+    m_server->setResponse(QStringLiteral("/api/auth/client/refresh"),
+                          { 200, refreshBody, "application/json" });
+
+    m_settings->setValue(QStringLiteral("Auth/accessToken"), QStringLiteral("at-stale"));
+    m_settings->setValue(QStringLiteral("Auth/refreshToken"), QStringLiteral("rt-stale"));
+    m_settings->setValue(QStringLiteral("Auth/accessExpiresAt"),
+                         QString::number(QDateTime::currentSecsSinceEpoch() - 60));
+    m_settings->setValue(QStringLiteral("Auth/userName"), QStringLiteral("erin"));
+
+    ClientAuthController controller(m_settings, new QNetworkAccessManager(this));
+    QSignalSpy changed(&controller, &ClientAuthController::stateChanged);
+
+    controller.refreshSession();
+
+    QVERIFY(changed.wait(5000) || controller.accessToken() == QStringLiteral("at-renewed"));
+    QCOMPARE(controller.accessToken(), QStringLiteral("at-renewed"));
+    QVERIFY(controller.isLoggedIn());
+    QCOMPARE(m_server->requestsFor(QStringLiteral("/api/auth/client/refresh")).size(), 1);
+}
+
+void TestClientAuthController::concurrentRefreshSendsOneRequest()
+{
+    const QByteArray refreshBody = R"({"accessToken":"at-once","refreshToken":"rt-once",)"
+                                   R"("expiresIn":7200,"user":{"username":"frank"}})";
+    m_server->setResponse(QStringLiteral("/api/auth/client/refresh"),
+                          { 200, refreshBody, "application/json" });
+
+    m_settings->setValue(QStringLiteral("Auth/accessToken"), QStringLiteral("at-stale"));
+    m_settings->setValue(QStringLiteral("Auth/refreshToken"), QStringLiteral("rt-once"));
+    m_settings->setValue(QStringLiteral("Auth/accessExpiresAt"),
+                         QString::number(QDateTime::currentSecsSinceEpoch() - 60));
+
+    ClientAuthController controller(m_settings, new QNetworkAccessManager(this));
+
+    controller.refreshSession();
+    controller.refreshSession();
+    controller.refreshSession();
+    QTest::qWait(1500);
+
+    QCOMPARE(m_server->requestsFor(QStringLiteral("/api/auth/client/refresh")).size(), 1);
+}
+
+void TestClientAuthController::configWithExistingAuthUserPassIsReplaced()
+{
+    const QByteArray exchangeBody = R"({"accessToken":"at-rep","refreshToken":"rt-rep",)"
+                                    R"("expiresIn":7200,"user":{"username":"gina"}})";
+    const QByteArray config = "client\nauth-user-pass legacy.txt\nremote vpn.example 1194\n";
+    m_server->setResponse(QStringLiteral("/api/auth/client/exchange"),
+                          { 200, exchangeBody, "application/json" });
+    m_server->setResponse(QStringLiteral("/api/auth/client/vpn/config"),
+                          { 200, config, "text/plain; charset=utf-8" });
+
+    ClientAuthController controller(m_settings, new QNetworkAccessManager(this));
+    QSignalSpy configReady(&controller, &ClientAuthController::vpnConfigReceived);
+
+    controller.beginLogin();
+    const QString nonce = m_settings->value(QStringLiteral("Auth/pendingNonce")).toString();
+    QVERIFY(controller.handleCallbackUrl(
+            QUrl(QStringLiteral("amneziavpn://wecom-auth?grant=good&state=") + nonce)));
+    QVERIFY(configReady.wait(5000));
+
+    const QString received = configReady.first().first().toString();
+    QVERIFY(!received.contains(QStringLiteral("legacy.txt")));
+    QCOMPARE(received.count(QStringLiteral("auth-user-pass")), 1);
+}
+
+void TestClientAuthController::emptyConfigIsRejected()
+{
+    const QByteArray exchangeBody = R"({"accessToken":"at-empty","refreshToken":"rt-empty",)"
+                                    R"("expiresIn":7200,"user":{"username":"hank"}})";
+    m_server->setResponse(QStringLiteral("/api/auth/client/exchange"),
+                          { 200, exchangeBody, "application/json" });
+    m_server->setResponse(QStringLiteral("/api/auth/client/vpn/config"),
+                          { 200, "   \n", "text/plain; charset=utf-8" });
+
+    ClientAuthController controller(m_settings, new QNetworkAccessManager(this));
+    QSignalSpy failed(&controller, &ClientAuthController::vpnConfigFailed);
+
+    controller.beginLogin();
+    const QString nonce = m_settings->value(QStringLiteral("Auth/pendingNonce")).toString();
+    QVERIFY(controller.handleCallbackUrl(
+            QUrl(QStringLiteral("amneziavpn://wecom-auth?grant=good&state=") + nonce)));
+
+    QVERIFY(failed.wait(5000));
+    QCOMPARE(failed.first().first().toString(), QStringLiteral("empty_config"));
 }
 
 void TestClientAuthController::logoutClearsTokensAndCredentialFile()
