@@ -177,6 +177,7 @@ private slots:
     void configWithExistingAuthUserPassIsReplaced();
     void credentialNameUsesPortalUsernameNotId();
     void emptyConfigIsRejected();
+    void unauthorizedExchangeReportsStableReason();
     void logoutClearsTokensAndCredentialFile();
 
 private:
@@ -517,6 +518,24 @@ void TestClientAuthController::emptyConfigIsRejected()
 
     QVERIFY(failed.wait(5000));
     QCOMPARE(failed.first().first().toString(), QStringLiteral("empty_config"));
+}
+
+void TestClientAuthController::unauthorizedExchangeReportsStableReason()
+{
+    m_server->setResponse(QStringLiteral("/api/auth/client/exchange"),
+                          { 401, R"({"detail":"unauthorized"})", "application/json" });
+
+    ClientAuthController controller(m_settings, new QNetworkAccessManager(this));
+    QSignalSpy failed(&controller, &ClientAuthController::loginFailed);
+
+    controller.beginLogin();
+    const QString nonce = m_settings->value(QStringLiteral("Auth/pendingNonce")).toString();
+    QVERIFY(controller.handleCallbackUrl(
+            QUrl(QStringLiteral("amneziavpn://wecom-auth?grant=good&state=") + nonce)));
+
+    QVERIFY(failed.wait(5000));
+    QCOMPARE(failed.first().first().toString(), QStringLiteral("unauthorized"));
+    QVERIFY(!controller.isLoggedIn());
 }
 
 void TestClientAuthController::logoutClearsTokensAndCredentialFile()

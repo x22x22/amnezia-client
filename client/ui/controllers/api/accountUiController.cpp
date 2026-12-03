@@ -28,13 +28,13 @@ AccountUiController::AccountUiController(ClientAuthController *clientAuthControl
         emit stateChanged();
     });
     connect(m_clientAuthController, &ClientAuthController::loginFailed, this, [this](const QString &reason) {
-        m_errorText = reason;
+        m_errorText = describeFailure(reason);
         emit stateChanged();
     });
     connect(m_clientAuthController, &ClientAuthController::vpnConfigReceived,
             this, &AccountUiController::importVpnConfig);
     connect(m_clientAuthController, &ClientAuthController::vpnConfigFailed, this, [this](const QString &reason) {
-        m_errorText = reason;
+        m_errorText = describeFailure(reason);
         emit stateChanged();
     });
     connect(m_importUiController, &ImportUiController::importFinished, this, [this]() {
@@ -97,6 +97,23 @@ void AccountUiController::retryVpnConfig()
 {
     m_errorText.clear();
     m_clientAuthController->fetchVpnConfig();
+}
+
+QString AccountUiController::describeFailure(const QString &reason)
+{
+    if (reason == QLatin1String("unauthorized")) {
+        return tr("The sign-in has expired. Sign in again.");
+    }
+    if (reason == QLatin1String("network_error")) {
+        return tr("Cannot reach the server. Check your network and retry.");
+    }
+    if (reason == QLatin1String("server_error")) {
+        return tr("The server is not available right now. Retry later.");
+    }
+    if (reason == QLatin1String("empty_config")) {
+        return tr("The server returned an empty VPN configuration.");
+    }
+    return tr("Sign-in failed. Retry.");
 }
 
 void AccountUiController::openAuthorizationUrl(const QString &url)

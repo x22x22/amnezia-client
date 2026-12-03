@@ -52,7 +52,17 @@ namespace
         if (!serviceMessage.isEmpty() && serviceMessage != QStringLiteral("成功")) {
             return serviceMessage;
         }
-        return reply->errorString();
+        const int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (statusCode == 401 || statusCode == 403) {
+            return QStringLiteral("unauthorized");
+        }
+        if (statusCode >= 500) {
+            return QStringLiteral("server_error");
+        }
+        if (statusCode == 0 || reply->error() != QNetworkReply::NoError) {
+            return QStringLiteral("network_error");
+        }
+        return QStringLiteral("request_failed");
     }
 }
 
@@ -384,9 +394,8 @@ void ClientAuthController::fetchVpnConfig()
                 refreshSession(true);
                 return;
             }
-            const QString reason = reply->errorString();
             setState(State::LoggedIn);
-            emit vpnConfigFailed(reason);
+            emit vpnConfigFailed(describeNetworkFailure(reply, QJsonObject()));
             return;
         }
         const QString config = QString::fromUtf8(reply->readAll());

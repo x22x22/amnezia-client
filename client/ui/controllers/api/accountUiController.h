@@ -38,6 +38,7 @@ signals:
 private:
     void openAuthorizationUrl(const QString &url);
     void importVpnConfig(const QString &config);
+    static QString describeFailure(const QString &reason);
 
     ClientAuthController *m_clientAuthController;
     ImportUiController *m_importUiController;
