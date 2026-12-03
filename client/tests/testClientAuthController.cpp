@@ -170,6 +170,8 @@ private slots:
     void callbackRejectsUnknownState();
     void exchangeParsesFlatResponse();
     void exchangeParsesWrappedResponse();
+    void parsesRealAisContractSample();
+    void callbackPassesServerErrorReason();
     void vpnConfigWritesCredentialFile();
     void unauthorizedConfigRefreshesOnlyOnce();
     void expiredSessionRefreshesOnStartup();
@@ -334,6 +336,57 @@ void TestClientAuthController::exchangeParsesWrappedResponse()
     QVERIFY(ok.wait(5000));
     QCOMPARE(controller.accessToken(), QStringLiteral("at-wrapped"));
     QCOMPARE(controller.userName(), QStringLiteral("bob"));
+}
+
+void TestClientAuthController::callbackPassesServerErrorReason()
+{
+    ClientAuthController controller(m_settings, new QNetworkAccessManager(this));
+    QSignalSpy ok(&controller, &ClientAuthController::loginFinished);
+    QSignalSpy failed(&controller, &ClientAuthController::loginFailed);
+
+    controller.beginLogin();
+    const QString nonce = m_settings->value(QStringLiteral("Auth/pendingNonce")).toString();
+    QVERIFY(controller.handleCallbackUrl(QUrl(QStringLiteral(
+            "amneziavpn://wecom-auth?error=client_login_disabled&state=") + nonce)));
+
+    QCOMPARE(failed.count(), 1);
+    QCOMPARE(failed.at(0).at(0).toString(), QStringLiteral("client_login_disabled"));
+    QCOMPARE(controller.errorReason(), QStringLiteral("client_login_disabled"));
+    QVERIFY(!controller.isLoggedIn());
+    QCOMPARE(m_server->requestsFor(QStringLiteral("/api/auth/client/exchange")).size(), 0);
+}
+
+void TestClientAuthController::parsesRealAisContractSample()
+{
+    const QByteArray body = R"({"accessToken":"at-sample","refreshToken":"rt-sample",)"
+                            R"("expiresIn":7200,"tokenType":"Bearer",)"
+                            R"("user":{"id":"sunline/alice","username":"alice",)"
+                            R"("email":"user@example.com","name":"Alice"}})";
+    const QByteArray config = "client\ndev tun\nremote vpn.example.com 1194\n";
+    m_server->setResponse(QStringLiteral("/api/auth/client/exchange"),
+                          { 200, body, "application/json" });
+    m_server->setResponse(QStringLiteral("/api/auth/client/vpn/config"),
+                          { 200, config, "text/plain; charset=utf-8" });
+
+    ClientAuthController controller(m_settings, new QNetworkAccessManager(this));
+    QSignalSpy ok(&controller, &ClientAuthController::loginFinished);
+    QSignalSpy failed(&controller, &ClientAuthController::loginFailed);
+
+    const qint64 before = QDateTime::currentSecsSinceEpoch();
+    controller.beginLogin();
+    const QString nonce = m_settings->value(QStringLiteral("Auth/pendingNonce")).toString();
+    QVERIFY(controller.handleCallbackUrl(
+            QUrl(QStringLiteral("amneziavpn://wecom-auth?grant=real&state=") + nonce)));
+
+    QVERIFY(ok.wait(5000));
+    QCOMPARE(failed.count(), 0);
+    QCOMPARE(controller.accessToken(), QStringLiteral("at-sample"));
+    QCOMPARE(m_settings->value(QStringLiteral("Auth/refreshToken")).toString(),
+             QStringLiteral("rt-sample"));
+    QCOMPARE(controller.userName(), QStringLiteral("alice"));
+    const qint64 expiresAt = m_settings->value(QStringLiteral("Auth/accessExpiresAt")).toLongLong();
+    QVERIFY(expiresAt >= before + 7200);
+    QVERIFY(expiresAt <= QDateTime::currentSecsSinceEpoch() + 7200);
 }
 
 void TestClientAuthController::vpnConfigWritesCredentialFile()

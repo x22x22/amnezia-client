@@ -113,6 +113,18 @@ QString AccountUiController::describeFailure(const QString &reason)
     if (reason == QLatin1String("empty_config")) {
         return tr("The server returned an empty VPN configuration.");
     }
+    if (reason == QLatin1String("client_login_disabled")) {
+        return tr("Sign-in with WeCom is not enabled for this server yet.");
+    }
+    if (reason == QLatin1String("redirect_not_allowed")) {
+        return tr("This server does not accept sign-in from this app.");
+    }
+    if (reason == QLatin1String("pkce_invalid")) {
+        return tr("The sign-in request was rejected. Retry.");
+    }
+    if (reason == QLatin1String("grant_invalid")) {
+        return tr("The sign-in could not be completed. Retry.");
+    }
     return tr("Sign-in failed. Retry.");
 }
 
