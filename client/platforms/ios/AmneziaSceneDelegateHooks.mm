@@ -7,6 +7,7 @@
 #include <QString>
 
 #include "ios_controller.h"
+#include "amneziaApplication.h"
 
 using SceneOpenURLContexts = void (*)(id, SEL, UIScene *, NSSet<UIOpenURLContext *> *);
 
@@ -14,7 +15,16 @@ static SceneOpenURLContexts g_originalSceneOpenURLContexts = nullptr;
 
 static void amnezia_handleURL(NSURL *url)
 {
-    if (!url || !url.isFileURL) {
+    if (!url) {
+        return;
+    }
+
+    if (!url.isFileURL) {
+        if ([url.scheme isEqualToString:@"amneziavpn"]) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                amnApp->handleAuthCallback(QUrl(QString::fromNSString(url.absoluteString)));
+            });
+        }
         return;
     }
 

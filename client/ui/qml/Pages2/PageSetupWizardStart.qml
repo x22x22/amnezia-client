@@ -24,7 +24,7 @@ PageType {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.topMargin: 16 + PageController.safeAreaTopMargin
-        anchors.bottomMargin: 96 + PageController.safeAreaBottomMargin
+        anchors.bottomMargin: 112 + PageController.safeAreaBottomMargin
 
         Image {
             anchors.centerIn: parent
@@ -36,6 +36,22 @@ PageType {
             sourceSize: Qt.size(153 * Screen.devicePixelRatio, 131 * Screen.devicePixelRatio)
             fillMode: Image.PreserveAspectFit
         }
+    }
+
+    ButtonType {
+        id: wecomSignInButton
+
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: startButton.top
+        anchors.leftMargin: 16
+        anchors.rightMargin: 16
+        anchors.bottomMargin: 8
+
+        text: qsTr("Sign in with WeCom")
+        variant: ButtonType.Secondary
+
+        onClicked: PageController.goToPage(PageEnum.PageSettingsAccount)
     }
 
     ButtonType {

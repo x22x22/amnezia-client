@@ -2,6 +2,7 @@
 #define AMNEZIA_APPLICATION_H
 
 #include <QCommandLineParser>
+#include <QUrl>
 #include <QNetworkAccessManager>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -35,6 +36,7 @@ public:
     virtual ~AmneziaApplication();
 
     void init();
+    void handleAuthCallback(const QUrl &url);
     void registerTypes();
     void loadFonts();
     bool parseCommands();
@@ -67,11 +69,14 @@ private:
     QCommandLineOption m_optConnect;
     QCommandLineOption m_optImport;
 
+    QUrl m_pendingAuthCallback;
+
     QSharedPointer<VpnConnection> m_vpnConnection;
     QThread m_vpnConnectionThread;
 
     QNetworkAccessManager *m_nam;
 protected:
+    bool event(QEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
 };
 

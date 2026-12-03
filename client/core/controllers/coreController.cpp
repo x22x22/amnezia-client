@@ -1,5 +1,7 @@
 #include "coreController.h"
 
+#include <QNetworkAccessManager>
+
 #include <QCoreApplication>
 #include <QDirIterator>
 #include <QTranslator>
@@ -254,6 +256,11 @@ void CoreController::initControllers()
     m_apiNewsUiController = new ApiNewsUiController(m_newsModel, m_newsController, this);
     setQmlContextProperty("ApiNewsController", m_apiNewsUiController);
 
+    m_clientAuthController = new ClientAuthController(m_settings, new QNetworkAccessManager(this), this);
+    m_accountUiController = new AccountUiController(m_clientAuthController, m_importController,
+                                                    m_pageController, this);
+    setQmlContextProperty("AccountController", m_accountUiController);
+
     m_updateUiController = new UpdateUiController(m_updateController, this);
     setQmlContextProperty("UpdateController", m_updateUiController);
 }
@@ -388,6 +395,14 @@ void CoreController::openConnectionByIndex(int serverIndex)
         m_serversController->setDefaultServer(serverId);
     }
     m_connectionUiController->toggleConnection();
+}
+
+bool CoreController::handleAuthCallbackUrl(const QUrl &url)
+{
+    if (!m_clientAuthController) {
+        return false;
+    }
+    return m_clientAuthController->handleCallbackUrl(url);
 }
 
 void CoreController::importConfigFromData(const QString &data)

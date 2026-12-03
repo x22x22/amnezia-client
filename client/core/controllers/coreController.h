@@ -2,6 +2,7 @@
 #define CORECONTROLLER_H
 
 #include <QObject>
+#include <QUrl>
 #include <QQmlContext>
 #include <QSharedPointer>
 #include <QThread>
@@ -12,6 +13,8 @@
 #endif
 
 #include "ui/controllers/api/subscriptionUiController.h"
+#include "core/controllers/api/clientAuthController.h"
+#include "ui/controllers/api/accountUiController.h"
 #include "ui/controllers/api/apiNewsUiController.h"
 #include "ui/controllers/appSplitTunnelingUiController.h"
 #include "ui/controllers/allowedDnsUiController.h"
@@ -107,6 +110,7 @@ public:
 
     void openConnectionByIndex(int serverIndex);
     void importConfigFromData(const QString &data);
+    bool handleAuthCallbackUrl(const QUrl &url);
     void updateTranslator(const QLocale &locale);
 
 signals:
@@ -190,6 +194,9 @@ private:
     AllowedDnsUiController* m_allowedDnsUiController;
     LanguageUiController* m_languageUiController;
     UpdateUiController* m_updateUiController;
+
+    ClientAuthController* m_clientAuthController;
+    AccountUiController* m_accountUiController;
 
     SubscriptionUiController* m_subscriptionUiController;
     ApiNewsUiController* m_apiNewsUiController;

@@ -83,6 +83,7 @@ signals:
     void fileSaved(bool success, bool cancelled);
     void configImported(QString config);
     void importConfigFromOutside(QString config);
+    void authCallbackReceived(const QString &url);
     void initConnectionState(Vpn::ConnectionState state);
     void authenticationResult(bool result);
     void imeInsetsChanged(int heightDp);
@@ -116,6 +117,7 @@ private:
     static void onVpnStateChanged(JNIEnv *env, jobject thiz, jint stateCode);
     static void onStatisticsUpdate(JNIEnv *env, jobject thiz, jlong rxBytes, jlong txBytes);
     static void onConfigImported(JNIEnv *env, jobject thiz, jstring data);
+    static void onAuthCallback(JNIEnv *env, jobject thiz, jstring url);
     static void onFileOpened(JNIEnv *env, jobject thiz, jstring uri);
     static void onFileSaved(JNIEnv *env, jobject thiz, jboolean success, jboolean cancelled);
     static void onAuthResult(JNIEnv *env, jobject thiz, jboolean result);

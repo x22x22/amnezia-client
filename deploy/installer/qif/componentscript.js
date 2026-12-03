@@ -91,6 +91,12 @@ Component.prototype.createOperations = function()
                                         "UNDOEXECUTE", "cmd", "/c", pu_path + "post_uninstall.cmd");
 										
         component.addElevatedOperation("Execute", "cmd", "/c", pu_path + "post_install.cmd");
+
+        var protocolHandlerCommand = "\\\"" + pu_path + appExecutableFileName() + "\\\" \\\"%1\\\""
+        component.addOperation("Execute", ["reg", "add", "HKCU\\Software\\Classes\\amneziavpn", "/ve", "/d", "URL:AmneziaVPN protocol", "/f"],
+                               "UNDOEXECUTE", ["reg", "delete", "HKCU\\Software\\Classes\\amneziavpn", "/f"])
+        component.addOperation("Execute", ["reg", "add", "HKCU\\Software\\Classes\\amneziavpn", "/v", "URL Protocol", "/d", "", "/f"])
+        component.addOperation("Execute", ["reg", "add", "HKCU\\Software\\Classes\\amneziavpn\\shell\\open\\command", "/ve", "/d", protocolHandlerCommand, "/f"])
     } else if (runningOnMacOS()) {
         component.addElevatedOperation("Execute", "@TargetDir@/post_install.sh", "UNDOEXECUTE", "@TargetDir@/post_uninstall.sh");
     } else if (runningOnLinux()) {

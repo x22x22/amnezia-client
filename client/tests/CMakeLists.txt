@@ -134,6 +134,15 @@ if(NOT ANDROID)
         test_common
     )
 
+    add_executable(test_client_auth_controller
+        testClientAuthController.cpp
+    )
+
+    target_link_libraries(test_client_auth_controller PRIVATE
+        Qt6::Test
+        test_common
+    )
+
     add_executable(test_ui_servers_model_and_controller
         testUiServersModelAndController.cpp
     )
@@ -476,6 +485,7 @@ if(NOT ANDROID)
     add_test(NAME ServersModelSyncTest             COMMAND test_servers_model_sync)
     add_test(NAME ServerRenameTest                 COMMAND test_server_rename)
     add_test(NAME SettingsSignalsTest              COMMAND test_settings_signals)
+    add_test(NAME ClientAuthControllerTest          COMMAND test_client_auth_controller)
     add_test(NAME UiServersModelAndControllerTest  COMMAND test_ui_servers_model_and_controller)
     add_test(NAME XraySerializationTest            COMMAND test_xray_serialization)
     add_test(NAME XrayServerInboundTest            COMMAND test_xray_server_inbound)

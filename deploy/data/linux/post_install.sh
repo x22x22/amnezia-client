@@ -46,6 +46,10 @@ sudo chmod 555 /usr/share/applications/$APP_NAME.desktop >> $LOG_FILE
 
 echo "user desktop creation loop ended" >> $LOG_FILE
 
+if command -v update-desktop-database >/dev/null 2>&1; then
+        sudo update-desktop-database /usr/share/applications >> $LOG_FILE 2>&1
+fi
+
 if command -v steamos-readonly &> /dev/null; then
         sudo steamos-readonly enable >> $LOG_FILE
         echo "steamos-readonly enabled" >> $LOG_FILE

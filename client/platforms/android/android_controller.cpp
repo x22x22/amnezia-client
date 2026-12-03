@@ -7,6 +7,8 @@
 #include <android/bitmap.h>
 
 #include "android_controller.h"
+
+#include "amneziaApplication.h"
 #include "android_utils.h"
 #include "ui/controllers/importUiController.h"
 
@@ -73,6 +75,14 @@ AndroidController::AndroidController() : QObject()
             emit importConfigFromOutside(config);
         },
         Qt::QueuedConnection);
+
+    connect(
+        this, &AndroidController::authCallbackReceived, this,
+        [this](const QString &url) {
+            qDebug() << "Android event: auth callback";
+            amnApp->handleAuthCallback(QUrl(url));
+        },
+        Qt::QueuedConnection);
 }
 
 AndroidController *AndroidController::instance()
@@ -99,6 +109,7 @@ bool AndroidController::initialize()
         {"onFileOpened", "(Ljava/lang/String;)V", reinterpret_cast<void *>(onFileOpened)},
         {"onFileSaved", "(ZZ)V", reinterpret_cast<void *>(onFileSaved)},
         {"onConfigImported", "(Ljava/lang/String;)V", reinterpret_cast<void *>(onConfigImported)},
+        {"onAuthCallback", "(Ljava/lang/String;)V", reinterpret_cast<void *>(onAuthCallback)},
         {"onAuthResult", "(Z)V", reinterpret_cast<void *>(onAuthResult)},
         {"decodeQrCode", "(Ljava/lang/String;)Z", reinterpret_cast<bool *>(decodeQrCode)},
         {"onImeInsetsChanged", "(I)V", reinterpret_cast<void *>(onImeInsetsChanged)},
@@ -650,6 +661,14 @@ void AndroidController::onConfigImported(JNIEnv *env, jobject thiz, jstring data
     Q_UNUSED(thiz);
 
     emit AndroidController::instance()->configImported(AndroidUtils::convertJString(env, data));
+}
+
+// static
+void AndroidController::onAuthCallback(JNIEnv *env, jobject thiz, jstring url)
+{
+    Q_UNUSED(thiz);
+
+    emit AndroidController::instance()->authCallbackReceived(AndroidUtils::convertJString(env, url));
 }
 
 // static
