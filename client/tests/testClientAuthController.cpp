@@ -449,7 +449,9 @@ void TestClientAuthController::configWithExistingAuthUserPassIsReplaced()
 {
     const QByteArray exchangeBody = R"({"accessToken":"at-rep","refreshToken":"rt-rep",)"
                                     R"("expiresIn":7200,"user":{"username":"gina"}})";
-    const QByteArray config = "client\nauth-user-pass legacy.txt\nremote vpn.example 1194\n";
+    const QByteArray config = "client\ndev tun\nremote vpn.example 1194\n"
+                              "remote-cert-tls server\ndata-ciphers AES-256-GCM\n"
+                              "auth-user-pass\n";
     m_server->setResponse(QStringLiteral("/api/auth/client/exchange"),
                           { 200, exchangeBody, "application/json" });
     m_server->setResponse(QStringLiteral("/api/auth/client/vpn/config"),
@@ -465,8 +467,10 @@ void TestClientAuthController::configWithExistingAuthUserPassIsReplaced()
     QVERIFY(configReady.wait(5000));
 
     const QString received = configReady.first().first().toString();
-    QVERIFY(!received.contains(QStringLiteral("legacy.txt")));
     QCOMPARE(received.count(QStringLiteral("auth-user-pass")), 1);
+    QVERIFY(received.contains(QStringLiteral("auth-user-pass \"%1\"").arg(credentialFilePath())));
+    QVERIFY(received.contains(QStringLiteral("remote-cert-tls server")));
+    QVERIFY(received.contains(QStringLiteral("data-ciphers AES-256-GCM")));
 }
 
 void TestClientAuthController::credentialNameUsesPortalUsernameNotId()
