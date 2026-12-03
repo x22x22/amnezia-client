@@ -333,6 +333,7 @@ void ClientAuthController::logout()
     if (!m_accessToken.isEmpty()) {
         QNetworkRequest request{QUrl(baseUrl() + QStringLiteral("/api/auth/client/logout"))};
         request.setRawHeader("Authorization", "Bearer " + m_accessToken.toUtf8());
+        request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
         QNetworkReply *reply = m_networkManager->post(request, QByteArray("{}"));
         connect(reply, &QNetworkReply::finished, reply, &QNetworkReply::deleteLater);
     }

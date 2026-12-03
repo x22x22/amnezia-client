@@ -134,6 +134,15 @@ if(NOT ANDROID)
         test_common
     )
 
+    add_executable(test_client_auth_controller
+        testClientAuthController.cpp
+    )
+
+    target_link_libraries(test_client_auth_controller PRIVATE
+        Qt6::Test
+        test_common
+    )
+
     add_executable(test_ui_servers_model_and_controller
         testUiServersModelAndController.cpp
     )
