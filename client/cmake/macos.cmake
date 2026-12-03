@@ -68,6 +68,11 @@ else()
     configure_file(${CLIENT_MACOS_APP_ICNS_PATH} ${APP_ICON_FILES} COPYONLY)
 endif()
 
+add_custom_command(TARGET ${PROJECT} POST_BUILD
+    COMMAND sh -c "plutil -remove CFBundleURLTypes \"$0\" >/dev/null 2>&1 || true; plutil -insert CFBundleURLTypes -json '[{\"CFBundleTypeRole\":\"Editor\",\"CFBundleURLName\":\"amneziavpn.wecom-auth\",\"CFBundleURLSchemes\":[\"amneziavpn\"]}]' \"$0\"" $<TARGET_BUNDLE_CONTENT_DIR:${PROJECT}>/Info.plist
+    VERBATIM
+)
+
 set_source_files_properties(${APP_ICON_FILES} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
 set(SOURCES ${SOURCES} ${APP_ICON_FILES})
 

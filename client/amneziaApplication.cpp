@@ -1,6 +1,7 @@
 #include "amneziaApplication.h"
 
 #include <QClipboard>
+#include <QFileOpenEvent>
 #include <QFontDatabase>
 #include <QLocalServer>
 #include <QLocalSocket>
@@ -184,6 +185,11 @@ void AmneziaApplication::init()
 
     m_coreController->setQmlRoot();
 
+    if (m_pendingAuthCallback.isValid()) {
+        handleAuthCallback(m_pendingAuthCallback);
+        m_pendingAuthCallback.clear();
+    }
+
 #if CLIENT_ENABLE_APP_UPDATES
     m_coreController->checkForAppUpdates();
 #endif
@@ -299,12 +305,42 @@ void AmneziaApplication::startLocalServer() {
     QObject::connect(server, &QLocalServer::newConnection, this, [server, this]() {
         if (server) {
             QLocalSocket *clientConnection = server->nextPendingConnection();
-            clientConnection->deleteLater();
+            if (clientConnection) {
+                clientConnection->waitForReadyRead(500);
+                const QUrl callbackUrl(QString::fromUtf8(clientConnection->readAll()).trimmed());
+                if (callbackUrl.isValid() && callbackUrl.scheme() == QStringLiteral("amneziavpn")) {
+                    handleAuthCallback(callbackUrl);
+                }
+                clientConnection->deleteLater();
+            }
         }
         emit m_coreController->pageController()->raiseMainWindow(); //TODO
     });
 }
 #endif
+
+void AmneziaApplication::handleAuthCallback(const QUrl &url)
+{
+    if (!url.isValid() || url.scheme() != QStringLiteral("amneziavpn")) {
+        return;
+    }
+    if (!m_coreController) {
+        m_pendingAuthCallback = url;
+        return;
+    }
+    m_coreController->handleAuthCallbackUrl(url);
+    emit m_coreController->pageController()->raiseMainWindow();
+}
+
+bool AmneziaApplication::event(QEvent *event)
+{
+    if (event->type() == QEvent::FileOpen) {
+        auto *fileOpenEvent = static_cast<QFileOpenEvent *>(event);
+        handleAuthCallback(fileOpenEvent->url());
+        return true;
+    }
+    return AMNEZIA_BASE_CLASS::event(event);
+}
 
 bool AmneziaApplication::eventFilter(QObject *watched, QEvent *event)
 {

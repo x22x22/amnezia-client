@@ -255,7 +255,14 @@ class AmneziaActivity : QtActivity() {
     private fun processIntent(intent: Intent) {
         // disable config import when starting activity from history
         if (intent.flags and FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
-            if (intent.action == ACTION_IMPORT_CONFIG) {
+            if (intent.action == Intent.ACTION_VIEW && intent.data?.scheme == "amneziavpn") {
+                intent.data?.let {
+                    mainScope.launch {
+                        qtInitialized.await()
+                        QtAndroidController.onAuthCallback(it.toString())
+                    }
+                }
+            } else if (intent.action == ACTION_IMPORT_CONFIG) {
                 intent.getStringExtra(EXTRA_CONFIG)?.let {
                     mainScope.launch {
                         qtInitialized.await()

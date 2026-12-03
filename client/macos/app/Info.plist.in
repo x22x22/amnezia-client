@@ -172,6 +172,19 @@
                         </array>
                 </dict>
         </array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>${MACOSX_BUNDLE_GUI_IDENTIFIER}.wecom-auth</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>amneziavpn</string>
+			</array>
+		</dict>
+	</array>
         <key>NSExtensions</key>
         <array>
         <dict>

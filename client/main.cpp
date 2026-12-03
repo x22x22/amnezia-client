@@ -1,4 +1,6 @@
 #include <QDebug>
+#include <QLocalSocket>
+#include <QUrl>
 #include <QTimer>
 #include <libssh/libssh.h>
 #include <openssl/ssl.h>
@@ -24,15 +26,31 @@ void anchorOpenSSL() {
 #endif
 
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS) && !defined(MACOS_NE)
-bool isAnotherInstanceRunning()
+QUrl authCallbackUrlFromArguments(int argc, char *argv[])
+{
+    for (int i = 1; i < argc; ++i) {
+        const QUrl url(QString::fromLocal8Bit(argv[i]));
+        if (url.isValid() && url.scheme() == QStringLiteral("amneziavpn")) {
+            return url;
+        }
+    }
+    return {};
+}
+
+bool notifyRunningInstance(const QUrl &authCallback)
 {
     QLocalSocket socket;
     socket.connectToServer(APP_INSTANCE_NAME);
-    if (socket.waitForConnected(500)) {
-        qWarning() << APPLICATION_NAME << "is already running";
-        return true;
+    if (!socket.waitForConnected(500)) {
+        return false;
     }
-    return false;
+    qWarning() << APPLICATION_NAME << "is already running";
+    if (authCallback.isValid()) {
+        socket.write(authCallback.toString().toUtf8());
+        socket.waitForBytesWritten(500);
+    }
+    socket.disconnectFromServer();
+    return true;
 }
 #endif
 
@@ -62,11 +80,15 @@ int main(int argc, char *argv[])
     });
 
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS) && !defined(MACOS_NE)
-    if (isAnotherInstanceRunning()) {
+    const QUrl authCallback = authCallbackUrlFromArguments(argc, argv);
+    if (notifyRunningInstance(authCallback)) {
         QTimer::singleShot(1000, &app, [&]() { app.quit(); });
         return app.exec();
     }
     app.startLocalServer();
+    if (authCallback.isValid()) {
+        app.handleAuthCallback(authCallback);
+    }
 #endif
 
 // Allow to raise app window if secondary instance launched
