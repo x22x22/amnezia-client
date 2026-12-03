@@ -175,6 +175,7 @@ private slots:
     void expiredSessionRefreshesOnStartup();
     void concurrentRefreshSendsOneRequest();
     void configWithExistingAuthUserPassIsReplaced();
+    void credentialNameUsesPortalUsernameNotId();
     void emptyConfigIsRejected();
     void logoutClearsTokensAndCredentialFile();
 
@@ -465,6 +466,36 @@ void TestClientAuthController::configWithExistingAuthUserPassIsReplaced()
     const QString received = configReady.first().first().toString();
     QVERIFY(!received.contains(QStringLiteral("legacy.txt")));
     QCOMPARE(received.count(QStringLiteral("auth-user-pass")), 1);
+}
+
+void TestClientAuthController::credentialNameUsesPortalUsernameNotId()
+{
+    const QByteArray exchangeBody = "{"
+            "\"accessToken\":\"at-id\","
+            "\"refreshToken\":\"rt-id\","
+            "\"expiresIn\":7200,"
+            "\"user\":{\"id\":\"sunline/alice\",\"username\":\"alice\","
+            "\"email\":\"a@example.com\",\"name\":\"Alice\"}}";
+    m_server->setResponse(QStringLiteral("/api/auth/client/exchange"),
+                          { 200, exchangeBody, "application/json" });
+    m_server->setResponse(QStringLiteral("/api/auth/client/vpn/config"),
+                          { 200, "client\ndev tun\n", "text/plain; charset=utf-8" });
+
+    ClientAuthController controller(m_settings, new QNetworkAccessManager(this));
+    QSignalSpy configReady(&controller, &ClientAuthController::vpnConfigReceived);
+
+    controller.beginLogin();
+    const QString nonce = m_settings->value(QStringLiteral("Auth/pendingNonce")).toString();
+    QVERIFY(controller.handleCallbackUrl(
+            QUrl(QStringLiteral("amneziavpn://wecom-auth?grant=good&state=") + nonce)));
+    QVERIFY(configReady.wait(5000));
+
+    QCOMPARE(controller.userName(), QStringLiteral("alice"));
+    QCOMPARE(configReady.first().at(1).toString(), QStringLiteral("alice"));
+
+    QFile file(credentialFilePath());
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll().split('\n').at(0), QByteArray("alice"));
 }
 
 void TestClientAuthController::emptyConfigIsRejected()
