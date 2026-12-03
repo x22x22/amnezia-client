@@ -195,7 +195,8 @@ bool ClientAuthController::handleCallbackUrl(const QUrl &url)
     setState(State::Exchanging);
     sendJson(QStringLiteral("/api/auth/client/exchange"), QJsonDocument(payload).toJson(QJsonDocument::Compact),
              [this](const QJsonObject &response) {
-                 const QJsonObject data = response.value(QStringLiteral("data")).toObject();
+                 const QJsonObject envelope = response.value(QStringLiteral("data")).toObject();
+                 const QJsonObject data = envelope.isEmpty() ? response : envelope;
                  TokenPair tokens;
                  tokens.accessToken = data.value(QStringLiteral("accessToken")).toString();
                  tokens.refreshToken = data.value(QStringLiteral("refreshToken")).toString();
@@ -302,7 +303,8 @@ void ClientAuthController::refreshSession(bool force)
     sendJson(QStringLiteral("/api/auth/client/refresh"), QJsonDocument(payload).toJson(QJsonDocument::Compact),
              [this](const QJsonObject &response) {
                  m_refreshInFlight = false;
-                 const QJsonObject data = response.value(QStringLiteral("data")).toObject();
+                 const QJsonObject envelope = response.value(QStringLiteral("data")).toObject();
+                 const QJsonObject data = envelope.isEmpty() ? response : envelope;
                  TokenPair tokens;
                  tokens.accessToken = data.value(QStringLiteral("accessToken")).toString();
                  tokens.refreshToken = data.value(QStringLiteral("refreshToken")).toString();
